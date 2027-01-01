@@ -2,8 +2,15 @@
 # -*- coding: utf-8 -*-
 
 """
-GPA Guardrails
+GPA Guardrails v2
 全球警察總局安全監督系統
+
+新規格：
+- 單檔最大 1 GiB
+- 每次最多建立 100 個檔案
+- Python / YAML / Binary 僅限 sandbox/
+- 禁止修改 Secrets
+- 禁止路徑穿越
 """
 
 from pathlib import Path
@@ -11,15 +18,22 @@ from pathlib import Path
 
 class Guardrails:
 
-    MAX_FILE_SIZE = 200 * 1024
-    MAX_FILES_PER_RUN = 20
+    MAX_FILE_SIZE = 1024 * 1024 * 1024
+    MAX_FILES_PER_RUN = 100
 
     ALLOWED_DIRECTORIES = {
         "bulletins",
         "departments",
         "reports",
         "logs",
-        "data"
+        "data",
+        "sandbox"
+    }
+
+    SANDBOX_ONLY_EXTENSIONS = {
+        ".py",
+        ".yml",
+        ".yaml"
     }
 
     FORBIDDEN_NAMES = {
@@ -42,9 +56,7 @@ class Guardrails:
     def verify_environment(self):
 
         if not self.base_dir.exists():
-            raise RuntimeError(
-                "GPA 根目錄不存在"
-            )
+            raise RuntimeError("GPA 根目錄不存在")
 
         required = [
             "core",
@@ -57,14 +69,9 @@ class Guardrails:
 
             path = self.base_dir / directory
 
-            if not path.exists():
+            if not path.exists() or not path.is_dir():
                 raise RuntimeError(
                     f"缺少必要資料夾：{directory}"
-                )
-
-            if not path.is_dir():
-                raise RuntimeError(
-                    f"必要路徑不是資料夾：{directory}"
                 )
 
         return True
@@ -78,116 +85,162 @@ class Guardrails:
         candidate = Path(relative_path)
 
         if candidate.is_absolute():
-            raise PermissionError(
-                "禁止使用絕對路徑"
-            )
+            raise PermissionError("禁止使用絕對路徑")
 
-        if ".." in candidate.parts:
-            raise PermissionError(
-                "禁止路徑穿越"
-            )
-
-        if not candidate.parts:
-            raise PermissionError(
-                "檔案路徑不可為空"
-            )
+        if not candidate.parts or ".." in candidate.parts:
+            raise PermissionError("禁止空路徑或路徑穿越")
 
         if candidate.parts[0] not in self.ALLOWED_DIRECTORIES:
-            raise PermissionError(
-                "不允許寫入此目錄"
-            )
+            raise PermissionError("不允許寫入此目錄")
 
         if candidate.name in self.FORBIDDEN_NAMES:
-            raise PermissionError(
-                "禁止建立敏感檔案"
-            )
+            raise PermissionError("禁止建立敏感檔案")
 
-        resolved = (
-            self.base_dir / candidate
-        ).resolve()
+        # 檢查路徑上的既有符號連結
+        current = self.base_dir
+
+        for part in candidate.parts:
+            current = current / part
+
+            if current.is_symlink():
+                raise PermissionError("禁止透過符號連結存取檔案")
+
+        resolved = (self.base_dir / candidate).resolve()
 
         try:
             resolved.relative_to(self.base_dir)
         except ValueError:
-            raise PermissionError(
-                "檔案位置超出 GPA 根目錄"
-            )
-
-        if resolved.is_symlink():
-            raise PermissionError(
-                "禁止透過符號連結寫入"
-            )
+            raise PermissionError("檔案位置超出 GPA 根目錄")
 
         return resolved
 
     # --------------------------------------------------------
-    # 寫入檔案
+    # 檔案建立數量
+    # --------------------------------------------------------
+
+    def check_file_limit(self, target):
+
+        if not target.exists():
+            if self.created_files >= self.MAX_FILES_PER_RUN:
+                raise PermissionError(
+                    "本次執行已達 100 個新檔案上限"
+                )
+
+            self.created_files += 1
+
+    # --------------------------------------------------------
+    # Sandbox 權限檢查
+    # --------------------------------------------------------
+
+    def check_sandbox_permission(self, target):
+
+        try:
+            relative = target.relative_to(self.base_dir)
+        except ValueError:
+            raise PermissionError("路徑不在 GPA 根目錄")
+
+        if not relative.parts:
+            raise PermissionError("無效檔案路徑")
+
+        extension = target.suffix.lower()
+
+        if extension in self.SANDBOX_ONLY_EXTENSIONS:
+            if relative.parts[0] != "sandbox":
+                raise PermissionError(
+                    "Python 和 YAML 只能在 sandbox/ 建立"
+                )
+
+    # --------------------------------------------------------
+    # 檔案大小檢查
+    # --------------------------------------------------------
+
+    def check_size(self, size):
+
+        if size > self.MAX_FILE_SIZE:
+            raise ValueError(
+                "檔案超過 1 GiB 上限"
+            )
+
+    # --------------------------------------------------------
+    # 寫入文字檔
     # --------------------------------------------------------
 
     def write_text(self, relative_path, content):
 
         if not isinstance(content, str):
-            raise TypeError(
-                "只允許寫入文字內容"
-            )
+            raise TypeError("文字檔內容必須是字串")
 
-        if len(content.encode("utf-8")) > self.MAX_FILE_SIZE:
-            raise ValueError(
-                "檔案超過 200 KB 上限"
-            )
+        encoded = content.encode("utf-8")
+
+        self.check_size(len(encoded))
 
         target = self.validate_path(relative_path)
 
-        if target.suffix.lower() in {
-            ".py",
-            ".yml",
-            ".yaml",
-            ".sh",
-            ".exe",
-            ".dll",
-            ".so",
-            ".bin"
-        }:
-            raise PermissionError(
-                "禁止自動建立程式碼、工作流程或二進位檔"
-            )
+        self.check_sandbox_permission(target)
 
-        if not target.exists():
-            if self.created_files >= self.MAX_FILES_PER_RUN:
-                raise PermissionError(
-                    "本次執行已達檔案建立上限"
-                )
+        if target.exists() and not target.is_file():
+            raise PermissionError("目標不是一般檔案")
 
-            self.created_files += 1
+        self.check_file_limit(target)
 
         target.parent.mkdir(
             parents=True,
             exist_ok=True
         )
 
-        with target.open(
-            "w",
-            encoding="utf-8"
-        ) as file:
-
+        with target.open("w", encoding="utf-8") as file:
             file.write(content)
 
         return True
 
     # --------------------------------------------------------
-    # 檔案刪除
+    # 寫入二進位檔
+    # --------------------------------------------------------
+
+    def write_bytes(self, relative_path, content):
+
+        if not isinstance(content, bytes):
+            raise TypeError("二進位內容必須是 bytes")
+
+        target = self.validate_path(relative_path)
+
+        relative = target.relative_to(self.base_dir)
+
+        if relative.parts[0] != "sandbox":
+            raise PermissionError(
+                "二進位檔只能在 sandbox/ 建立"
+            )
+
+        self.check_size(len(content))
+
+        if target.exists() and not target.is_file():
+            raise PermissionError("目標不是一般檔案")
+
+        self.check_file_limit(target)
+
+        target.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        with target.open("wb") as file:
+            file.write(content)
+
+        return True
+
+    # --------------------------------------------------------
+    # 刪除檔案
     # --------------------------------------------------------
 
     def delete_file(self, relative_path):
 
         target = self.validate_path(relative_path)
 
-        if target.suffix.lower() in {
-            ".json",
-            ".log"
-        }:
+        relative = target.relative_to(self.base_dir)
+
+        if relative.parts[0] in {"data", "logs"}:
             raise PermissionError(
-                "禁止自動刪除系統資料或日誌"
+                "禁止自動刪除系統資料及日誌"
             )
 
         if target.exists() and target.is_file():
@@ -197,20 +250,22 @@ class Guardrails:
         return False
 
     # --------------------------------------------------------
-    # 安全資訊
+    # 安全狀態
     # --------------------------------------------------------
 
     def status(self):
 
         return {
-            "system": "GPA Guardrails",
-            "max_file_size": self.MAX_FILE_SIZE,
+            "system": "GPA Guardrails v2",
+            "max_file_size_bytes": self.MAX_FILE_SIZE,
             "max_files_per_run": self.MAX_FILES_PER_RUN,
             "created_files": self.created_files,
+            "python_creation": "sandbox_only",
+            "yaml_creation": "sandbox_only",
+            "binary_creation": "sandbox_only",
+            "secrets_modification": False,
+            "path_traversal": False,
             "allowed_directories": sorted(
                 self.ALLOWED_DIRECTORIES
-            ),
-            "workflow_modification": False,
-            "binary_file_creation": False,
-            "ai_code_execution": False
+            )
         }
