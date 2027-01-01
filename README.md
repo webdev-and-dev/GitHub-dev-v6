@@ -1,165 +1,315 @@
 
-# 🚔 GPA 全球警察總局
-### GitHub Global Police Authority
+# 🌐 GPA Global Police Authority
+## 全球警察總局
 
-> 全球模擬、娛樂運作、自主管理、智慧行政。
+![GPA](https://img.shields.io/badge/GPA-Global%20Police%20Authority-163A70?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-4.0-blue?style=for-the-badge)
+![Language](https://img.shields.io/badge/Language-Traditional%20Chinese-red?style=for-the-badge)
+![Automation](https://img.shields.io/badge/Automation-Autonomous-success?style=for-the-badge)
 
-歡迎來到 GPA 全球警察總局！
-
-本專案以 GitHub 原生功能建立一套虛構的全球警察行政與模擬系統。
-
-不需要部署網站，不需要額外伺服器，主要使用 GitHub Actions、Issues、Discussions、Projects、Wiki 與 Repository 檔案運作。
+> 全球模擬、國際合作、娛樂活動及高度自動化的虛構警察組織。
 
 ---
 
-## 🌍 一、總局基本資料
+## 🏛️ 一、總部介紹
 
-| 項目 | 設定 |
-|---|---|
-| 機關名稱 | 全球警察總局 |
-| 英文名稱 | Global Police Authority |
-| 縮寫 | GPA |
-| 系統性質 | 虛構娛樂及行政模擬 |
-| 主要語言 | 繁體中文 |
-| 運作平台 | GitHub |
-| 自動化引擎 | GitHub Actions |
-| AI 服務 | OpenRouter |
-| AI 路由 | openrouter/free |
-| 時區 | Asia/Taipei |
-| 每日 AI 呼叫上限 | 46 次 |
-| 網站部署 | 不需要 |
+GPA（GitHub Global Police Authority）
+是建立於 GitHub Repository 的全球虛構警察總局。
 
-## 🏛️ 二、組織架構
+本系統以 GitHub 原生功能為主要運作平台。
 
-GPA 預設包含以下虛構部門：
+不需要另外部署網站。
 
-1. 全球警察總署
-2. 國際刑事模擬局
-3. 全球情報分析局
-4. 數位科技局
-5. AI 智慧行政局
-6. 公共關係局
-7. 警員人事局
-8. 財務管理局
-9. 全球活動局
-10. 系統安全監督局
+所有事件、警員、國家、城市、部門及排行榜，
+均屬娛樂性虛構模擬。
 
-所有部門均屬虛構娛樂用途，不代表任何真實政府或執法機關。
+GPA 不代表任何真實政府或執法機關。
 
-## 🤖 三、自主運作
+---
 
-GPA 使用 GitHub Actions 定期啟動。
+## 🌍 二、組織架構
 
-每次啟動可以執行：
+### 總部
 
-- 全球模擬新聞
-- 虛構案件生成
-- 部門工作報告
-- 警員排行榜
-- 每日行政公告
-- 系統健康檢查
-- 全球警察活動
-- 虛構選舉與頒獎典禮
-- 隨機娛樂任務
-- AI 行政助理工作
+- 全球警察總長辦公室
+- 全球行政總署
+- 國際合作局
+- 科技警政局
+- 情報分析局
+- 交通管理局
+- 海洋安全局
+- 太空警察局
+- 教育訓練局
+- 後勤支援局
+- 文化交流局
 
-## 🧠 四、AI 系統
+### 特別單位
 
-AI 服務使用 OpenRouter。
+- 全球事件模擬中心
+- AI 中央情報中心
+- Sandbox 安全實驗室
+- 全球警員排行榜中心
+- GPA 自動化監督中心
 
-環境變數：
+---
 
-`OPENROUTER_API_KEY`
+## 🧠 三、AI 中央系統
 
-請在 GitHub Repository Settings → Secrets and variables → Actions → Secrets 新增此 Secret。
+AI 服務供應商：
 
-不得將 API Key 寫入原始碼、設定檔或日誌。
+OpenRouter
 
-預設模型路由：
+模型：
 
 `openrouter/free`
 
-AI 使用規則：
+Secret 名稱：
 
-- 每個台灣日期最多 46 次 API 呼叫。
-- 不允許自動付費。
-- API 失敗時改用本地規則式任務。
-- 不得以多個 API Key 規避供應商限制。
-- 不得執行 AI 生成的 Shell 或 Python 程式碼。
+`OPENROUTER_API_KEY`
 
-## 🛡️ 五、安全政策
+### 每日 AI 額度
 
-GPA 必須遵守以下限制：
+| 項目 | 限制 |
+|---|---:|
+| 每日最大呼叫次數 | 46 |
+| 每次 Actions 喚醒 | 最多 2 次 |
+| 自動付費模型切換 | 禁止 |
+| 自動重試 | 禁止 |
+| API 故障備援 | 本地規則引擎 |
 
-1. 僅在授權目錄內建立或修改檔案。
-2. 不修改 `.github/workflows/`。
-3. 不修改 Repository Secrets。
-4. 不修改 Repository 權限。
-5. 不讀取或輸出 API Key。
-6. 不執行 AI 生成的程式碼。
-7. 不進行真實世界的執法行動。
-8. 不將虛構案件描述為真實案件。
-9. 不允許任務無限制產生檔案。
-10. 不得超過每日 AI 呼叫上限。
+46 次是 GPA 程式設定的每日上限，
+不是 OpenRouter 保證提供的免費額度。
 
-## 📁 六、資料夾結構
+實際可用次數仍取決於供應商政策、
+免費模型供應情況及帳戶限制。
 
-```text
-.github/
-└── workflows/
-    └── gpa-autonomous.yml
+### AI 工作內容
 
-README.md
-
-Sandbox/
-└── bot/
-    └── root/
-        └── app/
-            └── GPA/
-                ├── main.py
-                ├── core/
-                │   ├── ai.py
-                │   ├── guardrails.py
-                │   └── tasks.py
-                ├── config/
-                │   └── settings.json
-                ├── data/
-                │   └── state.json
-                ├── bulletins/
-                ├── departments/
-                ├── reports/
-                └── logs/
-```
-
-## 📊 七、每日運作規則
-
-- 使用台灣時間計算每日額度。
-- 每日 AI API 呼叫上限為 46 次。
-- 額度不足時自動切換本地模式。
-- 每日產生工作紀錄。
-- 系統錯誤必須留下紀錄。
-- 不得因工作流程重複啟動而無限制消耗額度。
-
-## 🎖️ 八、娛樂活動
-
-GPA 可以自行舉辦：
-
-- 全球警察運動會
-- 年度最佳警員選舉
-- 全球部門績效競賽
-- 虛構城市治安模擬
-- 全球警察總長選舉
-- 年度行政頒獎典禮
-- GPA 特別紀念日
-- 隨機全球事件
-
-## 🏁 九、專案目標
-
-建立一個不依賴網站、不需要額外伺服器，以 GitHub 原生功能為核心的全球警察模擬總局。
-
-**GPA：全球模擬，全天運作。**
+- 全球公告
+- 每日主題
+- 部門工作報告
+- 全球虛構事件
+- 行政報告
+- 創意企劃
+- 活動設計
 
 ---
 
-© 2027 GPA Global Police Authority  
-This is a fictional entertainment and simulation project.
+## 🚔 四、全球模擬系統
+
+### 每日主題
+
+每天從主題資料庫選擇不同主題。
+
+### 全球虛構事件
+
+隨機生成：
+
+- 虛構國際合作活動
+- 未來城市建設
+- 全球文化交流
+- 太空警察任務
+- 虛構交通安全演習
+- 全球警察運動會
+
+### 部門輪值
+
+每日輪換負責部門。
+
+### 警員排行榜
+
+由本地規則引擎生成虛構積分及排名。
+
+### 創意活動
+
+- 全球警察選舉
+- 年度頒獎典禮
+- 全球運動會
+- 國際交流週
+- GPA 紀念日
+
+---
+
+## 🔐 五、安全監督制度
+
+### 檔案限制
+
+| 項目 | 限制 |
+|---|---:|
+| 單檔最大容量 | 1 GiB |
+| 每次新增檔案 | 100 個 |
+| 每次新增資料夾 | 100 個 |
+| 多層資料夾 | 允許 |
+
+### 路徑安全
+
+- 禁止 `../` 路徑穿越
+- 禁止絕對路徑逃逸
+- 禁止符號連結逃逸
+- 禁止存取 GPA 授權目錄以外的路徑
+
+### Sandbox
+
+以下檔案只能在：
+
+`sandbox/`
+
+建立：
+
+- Python
+- YAML
+- Shell
+- 二進位檔
+- 其他可執行實驗檔案
+
+AI 生成的程式碼不得直接在 GitHub Runner 主機執行。
+
+必須使用真正隔離的執行環境。
+
+### 禁止事項
+
+- 讀取或修改 GitHub Secrets
+- 修改 Repository 權限
+- 修改正式 GitHub Actions workflow
+- 自行擴大授權範圍
+- 執行未經隔離的 AI 生成程式碼
+
+---
+
+## 📁 六、目錄架構
+
+```text
+GitHub-Dev-v6/
+│
+├── .github/
+│   └── workflows/
+│       └── gpa-autonomous.yml
+│
+├── README.md
+│
+└── Sandbox/
+    └── bot/
+        └── root/
+            └── app/
+                └── GPA/
+                    │
+                    ├── main.py
+                    │
+                    ├── core/
+                    │   ├── ai.py
+                    │   ├── tasks.py
+                    │   ├── guardrails.py
+                    │   └── sandbox.py
+                    │
+                    ├── config/
+                    │   └── settings.json
+                    │
+                    ├── data/
+                    │   ├── state.json
+                    │   └── latest_status.json
+                    │
+                    ├── bulletins/
+                    │
+                    ├── departments/
+                    │
+                    ├── reports/
+                    │
+                    ├── logs/
+                    │
+                    └── sandbox/
+```
+
+---
+
+## ⚙️ 七、自動化運作
+
+GitHub Actions 預計每 30 分鐘喚醒一次。
+
+每日理論排程：
+
+48 次喚醒。
+
+AI 呼叫上限：
+
+46 次。
+
+其餘喚醒可執行本地任務、
+安全檢查及系統紀錄。
+
+注意：
+
+GitHub Actions schedule 可能延遲或漏掉，
+不能保證精確每 30 分鐘執行。
+
+---
+
+## 🧪 八、Sandbox 實驗室
+
+Sandbox 是 GPA 的程式碼實驗區。
+
+允許建立：
+
+- Python 檔案
+- YAML 檔案
+- 二進位檔
+- 多層資料夾
+- 實驗程式及測試資料
+
+預計採用容器隔離：
+
+- 禁止網路
+- 不提供 Secrets
+- 不掛載 Repository 其他路徑
+- 限制記憶體及 CPU
+- 限制執行時間
+- 禁止 privileged 模式
+
+Sandbox 執行器必須經過實際測試，
+未完成隔離前不得執行不可信程式碼。
+
+---
+
+## 💬 九、GitHub 原生互動
+
+GPA 可以逐步使用：
+
+- Issues：虛構案件與任務
+- Discussions：全球警察論壇
+- Projects：部門工作管理
+- Wiki：組織百科
+- Releases：版本及活動紀錄
+- Actions：自動化排程
+- Labels：部門及案件分類
+- Milestones：年度活動
+- Templates：公告與報告模板
+
+不需要部署外部網站。
+
+---
+
+## 📊 十、系統版本
+
+| 版本 | 說明 |
+|---|---|
+| GPA v1 | 初始構想 |
+| GPA v2 | 全球組織架構 |
+| GPA v3 | AI 自動化規劃 |
+| GPA v4 | Guardrails、安全與任務中心整合 |
+
+---
+
+## 🏅 十一、總部宣言
+
+GPA 的任務：
+
+1. 建立全球虛構警察組織。
+2. 推動跨部門合作。
+3. 創造有趣的全球模擬活動。
+4. 維持安全且受控的 AI 自動化。
+5. 讓 GitHub 成為 GPA 的全球總部。
+
+**GLOBAL POLICE AUTHORITY**
+
+**全球警察總局，正式運作準備中。**
+
+🌐 🚔 🏛️
