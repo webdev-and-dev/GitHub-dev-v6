@@ -1,0 +1,17 @@
+{
+  "ai_date": "2027-01-02",
+  "ai_calls": 2,
+  "task_cursor": 2,
+  "daily_theme_date": "2027-01-02",
+  "daily_theme": "未來城市巡邏",
+  "ranking_generated_date": "2027-01-02",
+  "last_run": "2027-01-02T05:05:08.646124+08:00",
+  "total_runs": 1,
+  "history": [
+    {
+      "timestamp": "2027-01-02T05:05:08.646133+08:00",
+      "scheduled_tasks": 2,
+      "ai_remaining": 44
+    }
+  ]
+}
