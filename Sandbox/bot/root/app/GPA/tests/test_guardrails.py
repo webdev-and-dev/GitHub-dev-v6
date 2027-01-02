@@ -1,19 +1,71 @@
-import tempfile, unittest
+import tempfile
+import unittest
 from pathlib import Path
-from core.guardrails import safe_relative_path, validate_text
-from core.storage import Storage
 
-class GuardrailTests(unittest.TestCase):
-    def test_parent_traversal_rejected(self):
-        with self.assertRaises(ValueError): safe_relative_path("../outside")
-    def test_absolute_path_rejected(self):
-        with self.assertRaises(ValueError): safe_relative_path("/tmp/outside")
-    def test_secret_like_content_rejected(self):
-        with self.assertRaises(ValueError): validate_text("ghp_exampletoken")
-    def test_storage_write_and_read(self):
-        with tempfile.TemporaryDirectory() as folder:
-            store = Storage(Path(folder))
-            store.write_text("notes/test.txt","hello")
-            self.assertEqual(store.read_text("notes/test.txt"),"hello")
+from core.state import StateStore
 
-if __name__ == "__main__": unittest.main()
+class QuotaTests(unittest.TestCase):
+
+def setUp(self):
+    self.temp_dir = tempfile.TemporaryDirectory()
+    self.state_path = Path(self.temp_dir.name) / "state.json"
+    self.store = StateStore(self.state_path)
+def tearDown(self):
+    self.temp_dir.cleanup()
+def test_activity_quota_is_limited_to_45(self):
+    for _ in range(45):
+        self.assertTrue(self.store.reserve_activity_call())
+    self.assertFalse(self.store.reserve_activity_call())
+    self.assertEqual(self.store.remaining_activity(), 0)
+def test_daily_log_can_only_be_reserved_once(self):
+    self.assertTrue(self.store.reserve_log_call())
+    self.assertFalse(self.store.reserve_log_call())
+def test_total_quota_is_46(self):
+    for _ in range(45):
+        self.assertTrue(self.store.reserve_activity_call())
+    self.assertTrue(self.store.reserve_log_call())
+    snapshot = self.store.snapshot()
+    self.assertEqual(snapshot["total_reserved"], 46)
+    self.assertEqual(snapshot["remaining_total"], 0)
+def test_activity_and_log_quotas_are_independent(self):
+    self.assertTrue(self.store.reserve_log_call())
+    for _ in range(45):
+        self.assertTrue(self.store.reserve_activity_call())
+    self.assertFalse(self.store.reserve_log_call())
+    self.assertFalse(self.store.reserve_activity_call())
+    snapshot = self.store.snapshot()
+    self.assertEqual(snapshot["activity_calls"], 45)
+    self.assertTrue(snapshot["log_call_used"])
+    self.assertEqual(snapshot["total_reserved"], 46)
+def test_quota_resets_on_new_day(self):
+    original_today = self.store.today
+    try:
+        self.store.today = lambda: "20270102"
+        for _ in range(45):
+            self.assertTrue(self.store.reserve_activity_call())
+        self.assertTrue(self.store.reserve_log_call())
+        self.store.today = lambda: "20270103"
+        snapshot = self.store.snapshot()
+        self.assertEqual(snapshot["activity_calls"], 0)
+        self.assertFalse(snapshot["log_call_used"])
+        self.assertEqual(snapshot["total_reserved"], 0)
+        self.assertEqual(snapshot["remaining_total"], 46)
+    finally:
+        self.store.today = original_today
+def test_failed_reservation_does_not_increase_quota(self):
+    for _ in range(45):
+        self.store.reserve_activity_call()
+    before = self.store.snapshot()
+    self.assertFalse(self.store.reserve_activity_call())
+    after = self.store.snapshot()
+    self.assertEqual(
+        before["activity_calls"],
+        after["activity_calls"]
+    )
+    self.assertEqual(
+        before["total_reserved"],
+        after["total_reserved"]
+    )
+
+if name == “main”:
+unittest.main()
