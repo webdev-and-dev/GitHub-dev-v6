@@ -1,5 +1,7 @@
 {
-  "date": "1970-01-01",
-  "ai_calls": 0,
-  "cycles": 0
+  "date": "19700101",
+  "activity_calls": 0,
+  "log_call_used": false,
+  "cycles": 0,
+  "last_activity_at": null
 }

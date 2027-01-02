@@ -1,70 +1,86 @@
-from __future__ import annotations
-from pathlib import Path
-from datetime import datetime, timezone
 import json
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from .guardrails import authorized_root
 from .storage import Storage
 from .state import StateStore
 from .ai import AIClient
-from .scheduler import choose_theme
-from .tasks import create_daily_content
+from .autonomy import Autonomy
+from .daily_log import should_write_daily_log, write_daily_log
 from .logger import make_logger
 
+TAIPEI = ZoneInfo("Asia/Taipei")
 DEFAULTS = {
-    "workspace_relative_root": "Sandbox/bot/root/app/GPA",
-    "daily_ai_limit": 46,
-    "max_new_files_per_run": 100,
-    "max_new_dirs_per_run": 100,
-    "model": "openai/gpt-4o-mini"
+    "workspace_relative_root":"Sandbox/bot/root/app/GPA",
+    "daily_activity_limit":45,"daily_log_reserve":1,"daily_total_limit":46,
+    "timezone":"Asia/Taipei","daily_log_after":"23:30",
+    "model":"openai/gpt-4o-mini","max_new_files_per_run":30,
+    "max_new_dirs_per_run":20,"max_file_bytes":262144,"max_operations_per_run":10
 }
 
 class GPAApp:
-    def __init__(self, workspace: Path, offline=False):
+    def __init__(self, workspace: Path):
         self.workspace = workspace.resolve()
         self.root = authorized_root(self.workspace)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.storage = Storage(self.root, 100, 100)
         self._bootstrap()
-        cfg = json.loads(self.storage.read_text("config/settings.json", "{}"))
-        self.config = {**DEFAULTS, **cfg}
+        config = json.loads((self.root/"config/settings.json").read_text(encoding="utf-8"))
+        self.config = {**DEFAULTS, **config}
         if self.config["workspace_relative_root"] != DEFAULTS["workspace_relative_root"]:
-            raise ValueError("workspace_relative_root is fixed by the safety boundary")
-        self.state = StateStore(self.root / "data/state.json")
-        self.ai = None if offline else AIClient(self.state, self.config["model"])
-        self.logger = make_logger(self.root / "logs/gpa.log")
+            raise ValueError("GPA authorized root is immutable")
+        self.storage = Storage(
+            self.root,
+            int(self.config["max_new_files_per_run"]),
+            int(self.config["max_new_dirs_per_run"]),
+            int(self.config["max_file_bytes"])
+        )
+        self.state = StateStore(self.root/"data/state.json")
+        self.ai = AIClient(self.config["model"])
+        self.logger = make_logger(self.root/"logs/gpa.log")
 
     def _bootstrap(self):
-        for folder in ["core", "config", "data", "bulletins", "departments", "reports",
-                       "logs", "rankings", "elections", "awards", "simulations",
-                       "activities", "generated"]:
-            (self.root / folder).mkdir(parents=True, exist_ok=True)
-        settings = self.root / "config/settings.json"
-        if not settings.exists():
-            settings.write_text(json.dumps(DEFAULTS, ensure_ascii=False, indent=2), encoding="utf-8")
-        for name, value in {
-            "departments.json": [{"name":"社區警務部","status":"active"},
-                                 {"name":"交通管理部","status":"active"},
-                                 {"name":"公共關係部","status":"active"}],
-            "themes.json": ["社區守望","失物協尋","交通安全","警民合作","城市文化","榮譽表揚"],
-            "officers.json": [],
-            "statistics.json": {"announcements":0,"reports":0}
-        }.items():
-            p = self.root / "data" / name
-            if not p.exists():
-                p.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+        folders = ["core","config","data","data/events","logs","activities","bulletins",
+                   "departments","awards","elections","generated","rankings","reports","simulations"]
+        for folder in folders:
+            (self.root/folder).mkdir(parents=True, exist_ok=True)
+        defaults = {
+            "config/settings.json":DEFAULTS,
+            "config/departments.json":[],
+            "config/themes.json":["社區守望日","全球文化交流","科技創意展"],
+            "data/officers.json":[],
+            "data/statistics.json":{"activities":0,"files_created":0}
+        }
+        for relative, value in defaults.items():
+            path = self.root/relative
+            if not path.exists():
+                path.write_text(json.dumps(value,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
 
     def run_cycle(self):
-        theme = choose_theme(self.state)
-        content = create_daily_content(self.ai, theme)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        rel = f"bulletins/{stamp}-bulletin.md"
-        self.storage.write_text(rel, content + "\n")
-        stats_path = self.root / "data/statistics.json"
-        stats = json.loads(stats_path.read_text(encoding="utf-8"))
-        stats["announcements"] = int(stats.get("announcements", 0)) + 1
-        stats_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+        now = datetime.now(TAIPEI)
+        # Daily log has priority after 23:30 and uses at most one reserved call.
+        if should_write_daily_log(now):
+            result = write_daily_log(self.storage,self.state,self.ai,self.logger)
+            self.state.record_cycle()
+            return {"mode":"daily_log",**result,"quota":self.state.snapshot()}
+
+        # Without a key, do local fallback without consuming AI request quota.
+        if not self.ai.available():
+            result = Autonomy(self.ai,self.storage,self.logger).fallback("API key unavailable")
+            self.state.record_cycle()
+            return {"mode":"local_fallback",**result,"quota":self.state.snapshot()}
+
+        # Reserve before the request. Failed requests count and are not retried.
+        if not self.state.reserve_activity_call():
+            self.state.record_cycle()
+            return {"mode":"idle","reason":"45 activity AI calls used; log reserve protected",
+                    "quota":self.state.snapshot()}
+
+        autonomy = Autonomy(self.ai,self.storage,self.logger)
+        try:
+            result = autonomy.run()
+        except Exception as exc:
+            self.logger.exception("Autonomous AI activity failed")
+            result = autonomy.fallback(f"AI request or validation failed: {exc}")
         self.state.record_cycle()
-        self.logger.info("Cycle completed; theme=%s; output=%s", theme, rel)
-        return {"status":"ok","theme":theme,"output":rel,
-                "ai_calls_remaining":self.state.remaining(46),
-                "authorized_root":str(self.root)}
+        return {"mode":"activity",**result,"quota":self.state.snapshot()}

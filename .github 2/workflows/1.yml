@@ -1,0 +1,208 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling1\cocoaplatform1{\fonttbl\f0\fmodern\fcharset0 Courier;\f1\fmodern\fcharset0 Courier-Oblique;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\deftab720
+\pard\pardeftab720\partightenfactor0
+
+\f0\fs24 \cf2 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 name: GPA Autonomous Police Department\
+\
+on:\
+  schedule:\
+    
+\f1\i \cf2 \strokec2 # Taiwan time: 08:00\'9622:30
+\f0\i0 \cf2 \strokec2 \
+    - cron: "0,30 0-14 * * *"\
+\
+    
+\f1\i \cf2 \strokec2 # Taiwan time: 23:00
+\f0\i0 \cf2 \strokec2 \
+    - cron: "0 15 * * *"\
+\
+    
+\f1\i \cf2 \strokec2 # Taiwan time: 23:30 \'97 daily log
+\f0\i0 \cf2 \strokec2 \
+    - cron: "30 15 * * *"\
+\
+    
+\f1\i \cf2 \strokec2 # Taiwan time: 01:00\'9607:30
+\f0\i0 \cf2 \strokec2 \
+    - cron: "0,30 17-23 * * *"\
+\
+permissions:\
+  contents: write\
+\
+concurrency:\
+  group: gpa-autonomous-main\
+  cancel-in-progress: false\
+\
+jobs:\
+  gpa:\
+    name: GPA Autonomous Runtime\
+    runs-on: ubuntu-latest\
+    timeout-minutes: 20\
+\
+    env:\
+      TZ: Asia/Taipei\
+      GPA_ROOT: Sandbox/bot/root/app/GPA\
+      PYTHONUNBUFFERED: "1"\
+\
+    steps:\
+      - name: Checkout repository\
+        uses: actions/checkout@v4\
+        with:\
+          ref: main\
+          fetch-depth: 0\
+\
+      - name: Set up Python\
+        uses: actions/setup-python@v5\
+        with:\
+          python-version: "3.12"\
+\
+      - name: Install dependencies\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          if [ -f "$GPA_ROOT/requirements.txt" ]; then\
+            python -m pip install --disable-pip-version-check \\\
+              -r "$GPA_ROOT/requirements.txt"\
+          fi\
+\
+      - name: Validate authorized workspace\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          test -d "$GPA_ROOT"\
+          test -f "$GPA_ROOT/main.py"\
+\
+      - name: Determine GPA run mode\
+        shell: bash\
+        env:\
+          SCHEDULE: $\{\{ github.event.schedule \}\}\
+        run: |\
+          set -euo pipefail\
+\
+          if [ "$SCHEDULE" = "30 15 * * *" ]; then\
+            echo "GPA_RUN_MODE=daily_log" >> "$GITHUB_ENV"\
+            echo "Reserved daily log execution."\
+          else\
+            echo "GPA_RUN_MODE=activity" >> "$GITHUB_ENV"\
+            echo "Autonomous activity execution."\
+          fi\
+\
+      - name: Run GPA\
+        env:\
+          OPENROUTER_API_KEY: $\{\{ secrets.OPENROUTER_API_KEY \}\}\
+          GPA_MAX_DAILY_ACTIVITY_CALLS: "45"\
+          GPA_RESERVED_DAILY_LOG_CALLS: "1"\
+          GPA_DAILY_CALL_LIMIT: "46"\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          echo "Run mode: $GPA_RUN_MODE"\
+          python "$GPA_ROOT/main.py"\
+\
+      - name: Local maintenance\
+        if: always()\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          if [ -d "$GPA_ROOT" ]; then\
+            mkdir -p "$GPA_ROOT/logs"\
+            mkdir -p "$GPA_ROOT/data"\
+            echo "Local maintenance completed."\
+          fi\
+\
+      - name: Stage authorized GPA changes only\
+        if: always()\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          git add -A -- "$GPA_ROOT"\
+\
+          python - <<'PY'\
+          import subprocess\
+          import sys\
+\
+          result = subprocess.run(\
+              ["git", "diff", "--cached", "--name-only"],\
+              capture_output=True,\
+              text=True,\
+              check=True,\
+          )\
+\
+          allowed = "Sandbox/bot/root/app/GPA/"\
+\
+          paths = [\
+              p for p in result.stdout.splitlines() if p.strip()\
+          ]\
+\
+          invalid = [\
+              p for p in paths if not p.startswith(allowed)\
+          ]\
+\
+          if invalid:\
+              print("Unauthorized staged files:")\
+              print("\\n".join(invalid))\
+              sys.exit(1)\
+\
+          print("GPA staging boundary verified.")\
+          PY\
+\
+      - name: Commit and push GPA changes\
+        if: always()\
+        shell: bash\
+        run: |\
+          set -euo pipefail\
+\
+          if git diff --cached --quiet; then\
+            echo "No changes to commit."\
+            exit 0\
+          fi\
+\
+          git config user.name "GPA Autonomous Bot"\
+          git config user.email \\\
+            "gpa-autonomous-bot@users.noreply.github.com"\
+\
+          git commit -m "GPA: autonomous workspace update"\
+\
+          python - <<'PY'\
+          import subprocess\
+          import sys\
+\
+          result = subprocess.run(\
+              [\
+                  "git", "diff-tree",\
+                  "--no-commit-id", "--name-only", "-r", "HEAD"\
+              ],\
+              capture_output=True,\
+              text=True,\
+              check=True,\
+          )\
+\
+          allowed = "Sandbox/bot/root/app/GPA/"\
+\
+          paths = [\
+              p for p in result.stdout.splitlines() if p.strip()\
+          ]\
+\
+          invalid = [\
+              p for p in paths if not p.startswith(allowed)\
+          ]\
+\
+          if invalid:\
+              print("Unauthorized commit paths:")\
+              print("\\n".join(invalid))\
+              sys.exit(1)\
+\
+          print("Commit boundary verified.")\
+          PY\
+\
+          git push origin HEAD:main\
+}

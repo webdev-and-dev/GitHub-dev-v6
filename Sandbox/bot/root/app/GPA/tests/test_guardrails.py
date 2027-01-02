@@ -1,24 +1,19 @@
 import tempfile, unittest
 from pathlib import Path
-from core.guardrails import authorized_root, safe_path, BoundaryError
+from core.guardrails import safe_relative_path, validate_text
+from core.storage import Storage
 
 class GuardrailTests(unittest.TestCase):
-    def test_expected_root(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = authorized_root(Path(d))
-            self.assertEqual(root, (Path(d)/"Sandbox/bot/root/app/GPA").resolve())
+    def test_parent_traversal_rejected(self):
+        with self.assertRaises(ValueError): safe_relative_path("../outside")
+    def test_absolute_path_rejected(self):
+        with self.assertRaises(ValueError): safe_relative_path("/tmp/outside")
+    def test_secret_like_content_rejected(self):
+        with self.assertRaises(ValueError): validate_text("ghp_exampletoken")
+    def test_storage_write_and_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Storage(Path(folder))
+            store.write_text("notes/test.txt","hello")
+            self.assertEqual(store.read_text("notes/test.txt"),"hello")
 
-    def test_reject_parent_traversal(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = authorized_root(Path(d))
-            with self.assertRaises(BoundaryError):
-                safe_path(root, "../outside.txt")
-
-    def test_reject_absolute(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = authorized_root(Path(d))
-            with self.assertRaises(BoundaryError):
-                safe_path(root, "/tmp/outside.txt")
-
-if __name__ == "__main__":
-    unittest.main()
+if __name__ == "__main__": unittest.main()

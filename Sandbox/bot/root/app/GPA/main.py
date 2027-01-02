@@ -1,18 +1,12 @@
-from __future__ import annotations
-import argparse
 from pathlib import Path
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
 from core.app import GPAApp
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="GPA v4.0 autonomous fictional police simulator")
-    parser.add_argument("--workspace", default=".", help="Repository/workspace root")
-    parser.add_argument("--once", action="store_true", help="Run one cycle (default behavior)")
-    parser.add_argument("--offline", action="store_true", help="Do not call an AI provider")
-    args = parser.parse_args()
-    app = GPAApp(Path(args.workspace).resolve(), offline=args.offline)
-    result = app.run_cycle()
-    print(result)
-    return 0
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # GPA directory is exactly five parent levels below repository root.
+    workspace = HERE.parents[4]
+    print(GPAApp(workspace).run_cycle())

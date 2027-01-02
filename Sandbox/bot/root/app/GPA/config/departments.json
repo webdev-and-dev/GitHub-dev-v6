@@ -1,22 +1,32 @@
 [
   {
+    "id": "administration",
+    "name": "全球行政總署",
+    "focus": "行政協調與日常管理"
+  },
+  {
     "id": "community",
     "name": "社區警務部",
-    "rotation": "daily"
+    "focus": "社區服務與友善活動"
   },
   {
     "id": "traffic",
     "name": "交通管理部",
-    "rotation": "daily"
+    "focus": "虛構交通安全宣導"
   },
   {
-    "id": "public-relations",
-    "name": "公共關係部",
-    "rotation": "daily"
+    "id": "international",
+    "name": "國際合作局",
+    "focus": "虛構國際交流"
   },
   {
-    "id": "records",
-    "name": "案件紀錄部",
-    "rotation": "daily"
+    "id": "technology",
+    "name": "科技警政局",
+    "focus": "科技創意與資料整理"
+  },
+  {
+    "id": "culture",
+    "name": "文化交流部",
+    "focus": "節慶與文化活動"
   }
-]
+]\n
