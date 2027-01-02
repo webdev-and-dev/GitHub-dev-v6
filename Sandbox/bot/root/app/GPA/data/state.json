@@ -1,22 +1,5 @@
 {
-  "ai_date": "2027-01-02",
-  "ai_calls": 4,
-  "task_cursor": 4,
-  "daily_theme_date": "2027-01-02",
-  "daily_theme": "未來城市巡邏",
-  "ranking_generated_date": "2027-01-02",
-  "last_run": "2027-01-02T10:06:06.004580+08:00",
-  "total_runs": 2,
-  "history": [
-    {
-      "timestamp": "2027-01-02T05:05:08.646133+08:00",
-      "scheduled_tasks": 2,
-      "ai_remaining": 44
-    },
-    {
-      "timestamp": "2027-01-02T10:06:06.004589+08:00",
-      "scheduled_tasks": 2,
-      "ai_remaining": 42
-    }
-  ]
+  "date": "1970-01-01",
+  "ai_calls": 0,
+  "cycles": 0
 }

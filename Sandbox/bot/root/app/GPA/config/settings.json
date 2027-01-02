@@ -1,0 +1,7 @@
+{
+  "workspace_relative_root": "Sandbox/bot/root/app/GPA",
+  "daily_ai_limit": 46,
+  "max_new_files_per_run": 100,
+  "max_new_dirs_per_run": 100,
+  "model": "openai/gpt-4o-mini"
+}
