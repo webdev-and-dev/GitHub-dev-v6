@@ -1,73 +1,237 @@
-# GPA — Global Police Authority
+🌐 GPA 全球警察局自主模擬器
 
-GPA 是一個虛構警察局自主模擬專案。公告、人物、部門、事件及報告均為虛構內容，不代表真實執法機關。
+GPA（Global Police Agency） 是一個以 GitHub Actions 為執行環境的虛構全球警察局自主模擬器。
 
-## 每日自主運作：45 + 1
+系統會按照排程自主運作，模擬全球警察組織的日常活動，包括虛構事件、部門輪值、公告、報告、警員排行榜及每日活動紀錄。
 
-- GitHub Actions 每 30 分鐘喚醒一次（每天最多 48 次排程喚醒）。
-- 每個喚醒最多執行一個自主活動 AI 請求。
-- 每個台灣時間自然日最多 45 次自主活動 AI 請求。
-- 每日保留 1 次 AI 請求，用來撰寫當日總結日誌。
-- 每日 AI 請求總上限為 46 次；未使用額度不累積。
-- 發出請求前先預留額度；請求失敗也計入額度，不自動重試。
-- 沒有 API Key 或額度耗盡時，使用本地規則式備援，不呼叫 AI。
-- 每日 23:30（Asia/Taipei）後產生 `Sandbox/bot/root/app/GPA/logs/YYYYMMDD.log`。
+GPA 的目標是在指定授權目錄內自主發展，建立、修改、移動、刪除檔案及資料夾，讓這個虛構警察局持續演進。
 
-AI 自主活動會先留下本地事件紀錄，日終日誌根據事件紀錄整理，避免只依賴模型記憶。
+⸻
 
-## 安裝與設定
+📁 一、專案授權範圍
 
-1. 在 GitHub Repository → Settings → Secrets and variables → Actions → Secrets，新增 `OPENROUTER_API_KEY`。
-2. 預設模型為 `openai/gpt-4o-mini`，可在 `Sandbox/bot/root/app/GPA/config/settings.json` 修改。
-3. 啟用 GitHub Actions，並允許 Workflow 寫入 repository contents。
-4. 以 `workflow_dispatch` 可手動觸發；手動觸發同樣受每日額度限制。
+GPA 唯一獲得授權的工作目錄：
 
-## 授權範圍
-
-GPA 的固定授權根目錄為：
-
-`Sandbox/bot/root/app/GPA/`
-
-GPA 可以在此目錄內建立、修改、移動及刪除檔案，並由外層 Workflow 將 GPA 目錄內變更提交到 `main`。GPA 程式不會取得 GitHub token，也不會自行執行 Git 指令。
-
-Workflow 只 stage GPA 路徑，並在 commit 前檢查 staged paths。注意：GitHub `contents: write` 權限本身是 repository 範圍，不是原生目錄級權限。若要抵禦 Workflow 被竄改或惡意 Runner 程式，仍需搭配 branch protection / rulesets 及管理員權限控制。
-
-## 安全限制
-
-- 拒絕絕對路徑、`..` 路徑穿越、符號連結逃逸及 GPA 根目錄外寫入。
-- 不讀取 Secrets，不讀取 GPA 以外的 repository 檔案。
-- 不修改 Workflow、README、Secrets、Repository 權限或 GPA 目錄以外檔案。
-- AI 產生的程式碼只會當作文字保存，不會在 Runner 執行。
-- AI 輸出必須符合 JSON schema，並經過路徑與內容檢查。
-- 每個 Actions 執行序列化，避免兩個 Runner 同時消耗相同額度。
-
-## 主要目錄
-
-```text
-.github/workflows/1.yml
-README.md
 Sandbox/bot/root/app/GPA/
-  main.py
-  config/
-  core/
-  data/
-  logs/
-  activities/
-  bulletins/
-  departments/
-  awards/
-  elections/
-  generated/
-  rankings/
-  reports/
-  simulations/
-  tests/
-```
 
-## 本機測試
+GPA 可以在此目錄內：
 
-```bash
-python -m pip install -r Sandbox/bot/root/app/GPA/requirements.txt
-python -m unittest discover -s Sandbox/bot/root/app/GPA/tests
-python Sandbox/bot/root/app/GPA/main.py
-```
+* 建立檔案。
+* 修改檔案。
+* 建立資料夾。
+* 移動檔案。
+* 刪除檔案。
+* 自主整理目錄。
+* 建立新的模擬系統。
+* 改進既有功能。
+* 記錄自主活動。
+
+禁止操作授權目錄以外的任何檔案。
+
+GPA 不得自行修改：
+
+* Repository 根目錄中的其他檔案。
+* .github/ 工作流程。
+* README.md。
+* GitHub Secrets。
+* Repository 權限及設定。
+* 其他未授權目錄。
+
+以上限制同時適用於 AI 生成的操作及本地備援操作。
+
+⸻
+
+⏰ 二、每日自主執行制度
+
+GPA 每日安排 46 個 GitHub Actions 排程時段。
+
+每 30 分鐘一個時段，但台灣時間凌晨 00:00 和 00:30 不執行。
+
+台灣時間	執行內容
+01:00～23:00	自主活動，共 45 次
+23:30	每日日誌，共 1 次
+00:00、00:30	不執行
+
+每日預定執行：
+
+* 45 次自主活動。
+* 1 次每日日誌。
+* 合計 46 個排程時段。
+
+時間基準為 Asia/Taipei。
+
+注意：GitHub Actions 的排程可能延遲或漏跑，因此 46 次代表每日預定排程數，不代表 GitHub 保證每次都成功執行。
+
+⸻
+
+🤖 三、AI 額度制度
+
+GPA 採用每日額度管理制度。
+
+額度項目	每日上限
+AI 自主活動	45 次
+AI 每日日誌	1 次
+AI API 呼叫總額	46 次
+
+規則：
+
+1. 每日額度依台灣時間自然日重置。
+2. 每次 AI 呼叫前，必須先保留額度。
+3. 呼叫失敗仍計入已保留的額度。
+4. 不自動重試失敗的 AI 呼叫。
+5. 每日日誌使用獨立的 1 次額度。
+6. 額度耗盡後，不得繼續呼叫 AI。
+7. 沒有 API Key 時，使用本地規則式備援。
+8. 本地備援不消耗 AI API 額度。
+
+⸻
+
+📝 四、每日日誌
+
+GPA 每日建立一份日誌，記錄當日實際發生的活動。
+
+檔案名稱格式：
+
+YYYYMMDD.log
+
+例如：
+
+logs/
+├── 20270101.log
+├── 20270102.log
+└── 20270103.log
+
+日誌內容可以包含：
+
+* 當日自主活動。
+* 建立的檔案。
+* 修改的檔案。
+* 移動的檔案。
+* 刪除的檔案。
+* 建立的資料夾。
+* AI 執行結果。
+* 本地備援紀錄。
+* 錯誤及失敗原因。
+
+日誌應根據實際事件紀錄產生，不得虛構尚未發生的操作。
+
+每日日誌只建立一次，不應因重複執行而覆蓋既有日誌。
+
+⸻
+
+🌍 五、模擬世界與自主活動
+
+GPA 是虛構世界模擬器，可以自主發展以下內容：
+
+* 全球虛構事件。
+* 警察部門及組織。
+* 部門輪值制度。
+* 警員排行榜。
+* 警察公告。
+* 行動報告。
+* 每日工作紀錄。
+* 模擬城市及地區。
+* 虛構案件及調查紀錄。
+* 新的模擬系統及資料結構。
+
+所有事件均屬於虛構模擬內容，不代表真實世界的警察行動或官方資訊。
+
+⸻
+
+🛡️ 六、安全與操作限制
+
+GPA 必須遵守以下規則：
+
+1. 所有檔案操作都必須經過 Guardrails 驗證。
+2. 不得使用絕對路徑。
+3. 不得透過 .. 越出授權目錄。
+4. 不得操作 .git 相關目錄。
+5. 不得透過符號連結逃離授權目錄。
+6. 限制檔案大小及操作數量。
+7. 禁止將 API Key、Token、私鑰等秘密寫入檔案。
+8. 不得自行執行 AI 生成的任意程式碼。
+9. 不得自行修改 GitHub Actions 工作流程。
+10. 不得自行取得 GitHub Secrets。
+
+AI 可以在授權範圍內自主改造 GPA，但不得突破授權邊界。
+
+⸻
+
+🔑 七、API Key 與 GitHub Actions
+
+API Key 應儲存在 GitHub Repository Secrets。
+
+Workflow 透過環境變數提供給 GPA：
+
+OPENROUTER_API_KEY
+
+GPA 使用環境變數讀取金鑰，不應將金鑰寫入任何專案檔案。
+
+GitHub Actions 負責：
+
+* 按照排程啟動 GPA。
+* 提供必要的執行環境。
+* 注入必要的 Secrets。
+* 執行 GPA 程式。
+* 僅提交授權目錄內的變更。
+
+GPA 程式本身不負責取得 Secrets，也不自行執行 Git Push。
+
+⸻
+
+📤 八、GitHub 提交制度
+
+GitHub Actions 在 GPA 執行後，會檢查並提交授權目錄內的變更。
+
+允許提交的路徑：
+
+Sandbox/bot/root/app/GPA/
+
+Workflow 會在提交前及提交後檢查變更路徑。
+
+重要安全說明：
+
+GitHub Actions 的 contents: write 權限屬於 Repository 層級，並非 GitHub 原生提供的單一目錄權限隔離。
+
+因此，Workflow 的路徑檢查是額外的安全措施，不等於 GitHub 已從權限層級完全禁止其他路徑的寫入。
+
+⸻
+
+🧩 九、本地備援制度
+
+當 AI API 無法使用時，GPA 應繼續使用本地規則式備援。
+
+備援系統可以：
+
+* 產生基本活動。
+* 建立活動紀錄。
+* 整理既有事件。
+* 產生每日日誌。
+* 維持系統基本運作。
+
+本地備援不得繞過 Guardrails，也不得擴大授權範圍。
+
+⸻
+
+🎯 十、專案核心原則
+
+GPA 的自主權來自明確授權，而不是無限制的存取權。
+
+在授權範圍內，GPA 可以自由發展；在授權範圍之外，GPA 不得操作。
+
+每日預定 46 個排程時段：
+
+* 45 次自主活動。
+* 1 次每日日誌。
+
+讓 GPA 在安全邊界內持續運作、記錄及演進。
+
+⸻
+
+專案名稱： GPA 全球警察局自主模擬器
+執行平台： GitHub Actions
+AI 服務： OpenRouter
+主要語言： Python
+時區： Asia/Taipei
+每日排程： 46 個時段
+授權目錄： Sandbox/bot/root/app/GPA/
