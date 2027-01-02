@@ -1,5 +1,4 @@
 import random
-
 def fallback_activity():
     choices = [
         "整理虛構部門活動資料與索引。",
@@ -11,7 +10,6 @@ def fallback_activity():
         "為虛構警察局設計一個主題日。"
     ]
     return random.choice(choices)
-
 def fallback_daily_log(day, events, state):
     lines = [
         f"GPA 每日自主行動日誌 | {day}",
@@ -23,6 +21,15 @@ def fallback_daily_log(day, events, state):
         "",
         "## 今日活動紀錄"
     ]
-    lines.extend([f"- {event}" for event in events] if events else ["- 沒有可用活動紀錄。"])
-    lines += ["", "## 備註", "- 所有內容均為虛構模擬。", ""]
-    return "\\n".join(lines)
+    lines.extend(
+        [f"- {event}" for event in events]
+        if events
+        else ["- 沒有可用活動紀錄。"]
+    )
+    lines += [
+        "",
+        "## 備註",
+        "- 所有內容均為虛構模擬。",
+        ""
+    ]
+    return "\n".join(lines)
