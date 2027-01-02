@@ -1,53 +1,142 @@
-name: GPA Global Police Authority
-
+name: GPA Autonomous Police Department
 on:
   schedule:
-    - cron: "0,30 * * * *"
-
-  workflow_dispatch:
-
+    # Taiwan UTC+8
+    # 01:00–07:30 Taiwan time: 14 activity runs
+    - cron: "0,30 17-23 * * *"
+    # 08:00–22:30 Taiwan time: 30 activity runs
+    - cron: "0,30 0-14 * * *"
+    # 23:00 Taiwan time: 1 activity run
+    - cron: "0 15 * * *"
+    # 23:30 Taiwan time: 1 daily log run
+    - cron: "30 15 * * *"
 permissions:
   contents: write
-
 concurrency:
-  group: gpa-autonomous-${{ github.ref }}
+  group: gpa-autonomous-main
   cancel-in-progress: false
-
 jobs:
   gpa:
-    name: GPA Autonomous Operation
+    name: GPA Autonomous Runtime
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Taipei
+      GPA_ROOT: Sandbox/bot/root/app/GPA
+      PYTHONUNBUFFERED: "1"
     steps:
-      - name: Checkout Repository
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: true
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
+      - name: Install GPA dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "$GPA_ROOT/requirements.txt" ]; then
+            python -m pip install --disable-pip-version-check \
+              -r "$GPA_ROOT/requirements.txt"
+          fi
+      - name: Validate authorized workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$GPA_ROOT"
+          test -f "$GPA_ROOT/main.py"
+      - name: Select scheduled operation
+        shell: bash
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ "$SCHEDULE" = "30 15 * * *" ]; then
+            echo "GPA_RUN_MODE=daily_log" >> "$GITHUB_ENV"
+            echo "Taiwan 23:30: daily log only."
+          else
+            echo "GPA_RUN_MODE=activity" >> "$GITHUB_ENV"
+            echo "Autonomous activity."
+          fi
       - name: Run GPA
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
+        shell: bash
         run: |
-          python Sandbox/bot/root/app/GPA/main.py
-
-      - name: Commit GPA Records
+          set -euo pipefail
+          python "$GPA_ROOT/main.py"
+      - name: Stage authorized GPA directory only
+        if: always()
+        shell: bash
         run: |
-          git config user.name "GPA Autonomous Bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add Sandbox/bot/root/app/GPA/
-
+          set -euo pipefail
+          git add -A -- "$GPA_ROOT"
+          python - <<'PY'
+          import subprocess
+          import sys
+          result = subprocess.run(
+              ["git", "diff", "--cached", "--name-only"],
+              capture_output=True,
+              text=True,
+              check=True
+          )
+          allowed = "Sandbox/bot/root/app/GPA/"
+          paths = [
+              p for p in result.stdout.splitlines()
+              if p.strip()
+          ]
+          invalid = [
+              p for p in paths
+              if not p.startswith(allowed)
+          ]
+          if invalid:
+              print("Blocked paths outside GPA:")
+              print("\n".join(invalid))
+              sys.exit(1)
+          print("GPA staging boundary verified.")
+          PY
+      - name: Commit and push GPA changes
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
           if git diff --cached --quiet; then
-            echo "GPA: No changes to save."
-          else
-            git commit -m "🚔 GPA autonomous operation"
-            git push
+            echo "No GPA changes to commit."
+            exit 0
           fi
+          git config user.name "GPA Autonomous Bot"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "GPA: autonomous workspace update"
+          python - <<'PY'
+          import subprocess
+          import sys
+          result = subprocess.run(
+              [
+                  "git", "diff-tree",
+                  "--no-commit-id", "--name-only", "-r", "HEAD"
+              ],
+              capture_output=True,
+              text=True,
+              check=True
+          )
+          allowed = "Sandbox/bot/root/app/GPA/"
+          paths = [
+              p for p in result.stdout.splitlines()
+              if p.strip()
+          ]
+          invalid = [
+              p for p in paths
+              if not p.startswith(allowed)
+          ]
+          if invalid:
+              print("Blocked commit paths outside GPA:")
+              print("\n".join(invalid))
+              sys.exit(1)
+          print("Commit boundary verified.")
+          PY
+          git push origin HEAD:main
